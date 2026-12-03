@@ -140,6 +140,8 @@ CRAB automatically switches to a compact layout below 80 columns or 24 rows. The
 
 ### Mini player
 
+![Mini player with the LCD faceplate and the amber theme](docs/mini.gif)
+
 For very small windows CRAB has a mini player that shows only what is playing, like the faceplate of a car stereo. The `lcd` faceplate draws a framed display with a scrolling `Artist - Title`, the position, a progress bar you can click, a small visualizer and a status row (volume, shuffle, repeat, equalizer preset and sleep timer). The other faceplates are:
 
 - `classic`: no frame, no visualizer, a separate artist line.
@@ -148,6 +150,10 @@ For very small windows CRAB has a mini player that shows only what is playing, l
 - `cassette`: a framed tape deck with two spinning reels (needs 6 rows, otherwise it shows `lcd`).
 - `cover`: the album art of the playing track as a thumbnail next to the title, artist and progress (needs 4 rows and 30 columns, otherwise it shows `slim`).
 - `digits`: the elapsed time in large digits next to the title, artist and progress bar (needs at least 36 columns and 3 rows, otherwise it falls back to `slim`).
+
+![The seven faceplates](docs/faceplates.png)
+
+The images are rendered by CRAB's own drawing code with synthetic audio data.
 
 All of them drop rows gracefully as the window gets shorter, down to a single title line.
 
