@@ -11,7 +11,7 @@ use ratatui::text::{Line, Span};
 use ratatui::widgets::{Block, BorderType, Borders, Paragraph};
 use std::time::Duration;
 
-const MAX_WIDTH: u16 = 64;
+pub const MAX_WIDTH: u16 = 64;
 const MAX_BOXED_HEIGHT: u16 = 8;
 const VOLUME_CELLS: usize = 8;
 

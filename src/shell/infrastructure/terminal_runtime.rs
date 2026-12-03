@@ -19,7 +19,10 @@ impl PlayerRuntime for TerminalRuntime<'_> {
         self.app.quit
     }
     fn frame(&mut self) -> Result<()> {
-        let width = self.terminal.size()?.width;
+        let mut width = self.terminal.size()?.width;
+        if self.app.mini {
+            width = width.min(crate::shell::presentation::mini::MAX_WIDTH);
+        }
         self.app
             .tick(terminal::bar_count(width, &self.app.config.visualizer));
         self.terminal
