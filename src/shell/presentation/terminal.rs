@@ -1047,9 +1047,15 @@ fn draw_mini_screen(frame: &mut Frame, app: &mut App, theme: &Theme, area: Rect)
         return;
     }
     let (title, artist) = crate::playback::presentation::views::track_labels(app);
-    let message = if let Some(input) = &app.cmdline {
-        Some((format!(":{input}▏"), false))
-    } else if !app.status.is_empty() {
+    let command = app.cmdline.as_ref().map(|input| {
+        let (hints, selected) = app.cmd_hints();
+        crate::shell::presentation::mini::CommandLine {
+            input: input.clone(),
+            hints,
+            selected,
+        }
+    });
+    let message = if !app.status.is_empty() {
         Some((app.status.clone(), app.status_is_error))
     } else {
         None
@@ -1081,6 +1087,7 @@ fn draw_mini_screen(frame: &mut Frame, app: &mut App, theme: &Theme, area: Rect)
             .then(|| app.config.audio.eq.clone()),
         sleep_minutes: app.sleep_left().map(|left| left.as_secs().div_ceil(60)),
         message,
+        command,
         tick,
         spectrum: &app.spectrum,
         viz: &app.config.visualizer,

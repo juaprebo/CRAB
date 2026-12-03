@@ -14,6 +14,12 @@ const MAX_WIDTH: u16 = 64;
 const MAX_BOXED_HEIGHT: u16 = 8;
 const VOLUME_CELLS: usize = 8;
 
+pub struct CommandLine {
+    pub input: String,
+    pub hints: Vec<String>,
+    pub selected: Option<usize>,
+}
+
 pub struct MiniView<'a> {
     pub icon: &'static str,
     pub title: String,
@@ -28,6 +34,7 @@ pub struct MiniView<'a> {
     pub eq: Option<String>,
     pub sleep_minutes: Option<u64>,
     pub message: Option<(String, bool)>,
+    pub command: Option<CommandLine>,
     pub tick: u64,
     pub spectrum: &'a Spectrum,
     pub viz: &'a VisualizerConfig,
@@ -546,6 +553,41 @@ fn digits(frame: &mut Frame, area: Rect, view: &MiniView, theme: &Theme) -> Rect
     bar
 }
 
+fn command_row(frame: &mut Frame, area: Rect, command: &CommandLine, theme: &Theme) {
+    let mut spans = vec![
+        Span::styled(
+            ":",
+            Style::default()
+                .fg(theme.accent)
+                .add_modifier(Modifier::BOLD),
+        ),
+        Span::styled(command.input.clone(), Style::default().fg(theme.text)),
+        Span::styled("▏", Style::default().fg(theme.accent)),
+    ];
+    let used = command.input.chars().count() + 2;
+    let mut room = (area.width as usize).saturating_sub(used + 2);
+    for (index, hint) in command.hints.iter().enumerate() {
+        let width = hint.chars().count() + 2;
+        if width > room {
+            spans.push(Span::styled("…", Style::default().fg(theme.dim)));
+            break;
+        }
+        room -= width;
+        let style = if Some(index) == command.selected {
+            Style::default()
+                .fg(theme.accent)
+                .add_modifier(Modifier::BOLD)
+        } else {
+            Style::default().fg(theme.dim)
+        };
+        spans.push(Span::styled(
+            format!("{}{hint}", if index == 0 { "   " } else { "  " }),
+            style,
+        ));
+    }
+    frame.render_widget(Paragraph::new(Line::from(spans)), area);
+}
+
 pub fn draw_faceplate(
     frame: &mut Frame,
     area: Rect,
@@ -556,13 +598,30 @@ pub fn draw_faceplate(
     if area.width == 0 || area.height == 0 {
         return Rect::default();
     }
-    match plate {
-        Faceplate::Lcd => lcd(frame, area, view, theme),
-        Faceplate::Classic => classic(frame, area, view, theme),
-        Faceplate::Slim => slim(frame, area, view, theme),
-        Faceplate::Stage => stage(frame, area, view, theme),
-        Faceplate::Digits => digits(frame, area, view, theme),
+    let (plate_area, command_area) = match &view.command {
+        Some(_) if area.height >= 2 => {
+            let [top, bottom] =
+                Layout::vertical([Constraint::Min(1), Constraint::Length(1)]).areas(area);
+            (top, Some(bottom))
+        }
+        Some(_) => (Rect::new(area.x, area.y, area.width, 0), Some(area)),
+        None => (area, None),
+    };
+    let bar = if plate_area.height == 0 {
+        Rect::default()
+    } else {
+        match plate {
+            Faceplate::Lcd => lcd(frame, plate_area, view, theme),
+            Faceplate::Classic => classic(frame, plate_area, view, theme),
+            Faceplate::Slim => slim(frame, plate_area, view, theme),
+            Faceplate::Stage => stage(frame, plate_area, view, theme),
+            Faceplate::Digits => digits(frame, plate_area, view, theme),
+        }
+    };
+    if let (Some(command), Some(command_area)) = (&view.command, command_area) {
+        command_row(frame, command_area, command, theme);
     }
+    bar
 }
 
 #[cfg(test)]
@@ -604,6 +663,7 @@ mod tests {
             eq: Some("rock".into()),
             sleep_minutes: Some(30),
             message: None,
+            command: None,
             tick: 0,
             spectrum,
             viz,
@@ -689,6 +749,27 @@ mod tests {
                     let (_, bar) = render(plate, width, height, &view(&spectrum, &viz));
                     assert!(bar.right() <= width && bar.bottom() <= height);
                 }
+            }
+        }
+    }
+
+    #[test]
+    fn the_command_line_takes_the_last_row_with_its_hints() {
+        let spectrum = Spectrum::new();
+        let viz = VisualizerConfig::default();
+        for plate in Faceplate::ALL {
+            for height in [1, 2, 3, 5, 8] {
+                let mut shown = view(&spectrum, &viz);
+                shown.command = Some(CommandLine {
+                    input: "face".into(),
+                    hints: vec!["faceplate".into()],
+                    selected: Some(0),
+                });
+                let (text, bar) = render(plate, 44, height, &shown);
+                let last = text.lines().nth(height as usize - 1).unwrap();
+                assert!(last.starts_with(":face"), "{plate:?} {height}\n{text}");
+                assert!(last.contains("faceplate"), "{plate:?} {height}\n{text}");
+                assert!(bar.bottom() < height || bar == Rect::default());
             }
         }
     }
