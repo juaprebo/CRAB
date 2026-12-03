@@ -26,7 +26,7 @@ A terminal audio player written in Rust. It plays local files, internet radio an
 - Spotify through Spotify Connect (optional, see the notice below)
 - A mini player with five faceplates (an LCD car-stereo style, classic, slim, stage and digits), automatic in very small windows
 - Six live visualizers (bars, mirror, line, dots, waveform and spectrogram), switchable with a key
-- Themes: ten built-in ones plus your own, made in the built-in theme editor or defined in a TOML file
+- Themes: fourteen built-in ones plus your own, made in the built-in theme editor or defined in a TOML file
 - Volume follows the system output volume, so changes made outside CRAB show up
 
 ## Install
@@ -381,7 +381,7 @@ CRAB is an independent project. It is not affiliated with, endorsed by or sponso
     accent = "#ff8800"
     bars = ["#5e81ac", "#88c0d0", "#ebcb8b"]
 
-Built-in themes: `crab`, `synthwave`, `ocean`, `matrix`, `nord`, `dracula`, `gruvbox`, `mono`, `paper` and `rustbox`.
+Built-in themes: `crab`, `synthwave`, `ocean`, `matrix`, `nord`, `dracula`, `gruvbox`, `mono`, `paper`, `rustbox` and four car-stereo display themes, `amber`, `lcd`, `vfd` and `led`, that suit the mini player.
 
 ### Theme picker and editor
 
