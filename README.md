@@ -24,6 +24,7 @@ A terminal audio player written in Rust. It plays local files, internet radio an
 - Playlists that mix tracks from any folder, including files that are not in your library
 - Internet radio with live track titles (ICY metadata) and automatic reconnection
 - Spotify through Spotify Connect (optional, see the notice below)
+- A mini player with two faceplates (an LCD car-stereo style and a classic one), automatic in very small windows
 - Six live visualizers (bars, mirror, line, dots, waveform and spectrogram), switchable with a key
 - Themes: ten built-in ones plus your own, made in the built-in theme editor or defined in a TOML file
 - Volume follows the system output volume, so changes made outside CRAB show up
@@ -97,6 +98,7 @@ Without arguments CRAB opens the folders you used last time, or `~/Music` the fi
 | `w` | save the marked tracks to a playlist (Library) |
 | `v` | next visualizer |
 | `c` | show or hide the clock in the header |
+| `M` / `U` | cycle the layout (auto, full, mini) / switch the mini player faceplate |
 | `/` | find radio stations (Radio tab); filter the library as you type in the Library tab (Esc clears, Enter keeps) |
 | `x` | remove the selected station, playlist or playlist track, press twice |
 | `F2` | rename the selected file in Library, or the selected or open playlist in Playlists |
@@ -135,6 +137,17 @@ To test actual native and FFmpeg decoding, install FFmpeg and run:
 ### Compact windows
 
 CRAB automatically switches to a compact layout below 80 columns or 24 rows. The library gets priority: the spectrum, cover panel, decorative background, clock and theme label are hidden. Short tab labels and a two-line player keep the track, position and volume visible, with a reduced key footer. In extremely short windows only the current track line remains beneath the list. Resize back to at least 80 by 24 to restore the full layout; playback and key bindings are unchanged, including `Z` for the queue.
+
+### Mini player
+
+For very small windows CRAB has a mini player that shows only what is playing, like the faceplate of a car stereo. The `lcd` faceplate draws a framed display with a scrolling `Artist - Title`, the position, a progress bar you can click, a small visualizer and a status row (volume, shuffle, repeat, equalizer preset and sleep timer). The `classic` faceplate has no frame, no visualizer and a separate artist line. Both drop rows gracefully as the window gets shorter, down to a single title line.
+
+Press `M` to cycle the layout and `U` to switch the faceplate. Both are saved to `config.toml`, and the commands `:layout [auto|full|mini]` and `:faceplate [lcd|classic]` do the same:
+
+    layout = "auto"      # auto, full or mini
+    faceplate = "lcd"    # lcd or classic
+
+With `auto` the mini player appears when the window is narrower than 64 columns and shorter than 16 rows, or has fewer than 8 rows. `full` never shows it (the compact layout still applies) and `mini` always does. Playback keys keep working. In the mini player, moving the selection, pressing Enter, `/` or the tab keys opens the list over the faceplate; Enter on a track plays it and closes the list, and Esc closes it.
 
 ### Browsing artists and albums
 

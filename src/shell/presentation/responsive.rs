@@ -1,5 +1,21 @@
 //! Space allocation for normal and compact terminal windows.
+use crate::settings::domain::layout::LayoutMode;
 use ratatui::layout::{Constraint, Layout, Rect};
+
+const MINI_MAX_WIDTH: u16 = 64;
+const MINI_MAX_HEIGHT: u16 = 16;
+const MINI_ALWAYS_BELOW_HEIGHT: u16 = 8;
+
+pub fn wants_mini(area: Rect, mode: LayoutMode) -> bool {
+    match mode {
+        LayoutMode::Mini => true,
+        LayoutMode::Full => false,
+        LayoutMode::Auto => {
+            (area.width < MINI_MAX_WIDTH && area.height < MINI_MAX_HEIGHT)
+                || area.height < MINI_ALWAYS_BELOW_HEIGHT
+        }
+    }
+}
 
 pub struct Screen {
     pub header: Rect,
@@ -62,6 +78,20 @@ mod tests {
         assert!(!screen.compact);
         assert_eq!(screen.viz.height, 8);
         assert_eq!(screen.now.height, 4);
+    }
+    #[test]
+    fn mini_is_automatic_only_in_very_small_windows() {
+        let auto = |w, h| wants_mini(Rect::new(0, 0, w, h), LayoutMode::Auto);
+        assert!(auto(40, 10));
+        assert!(auto(63, 15));
+        assert!(auto(120, 7));
+        assert!(!auto(64, 15));
+        assert!(!auto(63, 16));
+        assert!(!auto(60, 20));
+        assert!(!auto(100, 12));
+        assert!(!auto(40, 30));
+        assert!(wants_mini(Rect::new(0, 0, 200, 60), LayoutMode::Mini));
+        assert!(!wants_mini(Rect::new(0, 0, 20, 3), LayoutMode::Full));
     }
     #[test]
     fn layouts_stay_within_bounds_and_never_overlap_even_when_tiny() {

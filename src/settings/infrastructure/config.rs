@@ -21,6 +21,8 @@ const DEFAULT_CONFIG: &str = r##"language = "en"
 theme = "crab"
 show_art = true
 art_strength = 0.35
+layout = "auto"
+faceplate = "lcd"
 mouse = true
 single_instance = true
 
@@ -54,6 +56,7 @@ secondary = "#7c4dff"
 bars = ["#00e5ff", "#7c4dff", "#ff4081"]
 "##;
 
+pub use crate::settings::domain::layout::{Faceplate, LayoutMode};
 pub use crate::settings::domain::visualizer::VizStyle;
 
 #[derive(Clone, Debug, Deserialize)]
@@ -196,6 +199,8 @@ pub struct Config {
     pub show_art: bool,
     pub art_file: Option<String>,
     pub art_strength: f32,
+    pub layout: LayoutMode,
+    pub faceplate: Faceplate,
     pub mouse: bool,
     pub single_instance: bool,
     pub visualizer: VisualizerConfig,
@@ -215,6 +220,8 @@ impl Default for Config {
             show_art: true,
             art_file: None,
             art_strength: 0.35,
+            layout: LayoutMode::default(),
+            faceplate: Faceplate::default(),
             mouse: true,
             single_instance: true,
             visualizer: VisualizerConfig::default(),
@@ -401,6 +408,14 @@ pub fn pick_theme(name: &str) -> Result<()> {
 
 pub fn pick_visualizer(style: VizStyle) -> Result<()> {
     edit_config(|text| set_section_key(text, "visualizer", "style", style.name()))
+}
+
+pub fn pick_layout(mode: LayoutMode) -> Result<()> {
+    edit_config(|text| set_key(text, "layout", mode.name()))
+}
+
+pub fn pick_faceplate(plate: Faceplate) -> Result<()> {
+    edit_config(|text| set_key(text, "faceplate", plate.name()))
 }
 
 pub fn pick_sort(sort: SortKey) -> Result<()> {

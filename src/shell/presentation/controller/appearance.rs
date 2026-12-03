@@ -351,6 +351,55 @@ impl App {
         }
     }
 
+    pub(super) fn set_layout(&mut self, mode: config::LayoutMode) {
+        self.config.layout = mode;
+        self.mini_list = false;
+        let lang = self.config.language;
+        match self
+            .settings_service
+            .execute(PreferenceChange::Layout(mode))
+        {
+            Ok(()) => self.set_status(
+                tr_message(lang, "Layout: {arg0}", &[("arg0", mode.name().to_string())]),
+                false,
+            ),
+            Err(error) => self.set_status(
+                tr_message(
+                    lang,
+                    "Layout not saved: {error}",
+                    &[("error", format!("{error:#}"))],
+                ),
+                true,
+            ),
+        }
+    }
+
+    pub(super) fn set_faceplate(&mut self, plate: config::Faceplate) {
+        self.config.faceplate = plate;
+        let lang = self.config.language;
+        match self
+            .settings_service
+            .execute(PreferenceChange::Faceplate(plate))
+        {
+            Ok(()) => self.set_status(
+                tr_message(
+                    lang,
+                    "Faceplate: {arg0}",
+                    &[("arg0", plate.name().to_string())],
+                ),
+                false,
+            ),
+            Err(error) => self.set_status(
+                tr_message(
+                    lang,
+                    "Faceplate not saved: {error}",
+                    &[("error", format!("{error:#}"))],
+                ),
+                true,
+            ),
+        }
+    }
+
     pub(super) fn next_visualizer(&mut self) {
         let style = self.config.visualizer.style.next();
         self.set_visualizer(style);

@@ -150,6 +150,9 @@ impl App {
         let Some(action) = self.keys.action(&key) else {
             return;
         };
+        if self.mini && self.mini_intercept(action, count) {
+            return;
+        }
         if action != Action::Remove {
             self.pending_remove = None;
         }
@@ -159,6 +162,53 @@ impl App {
         self.run_action(action, count);
         if self.visual.is_some() {
             self.update_visual();
+        }
+    }
+
+    fn mini_intercept(&mut self, action: Action, count: Option<usize>) -> bool {
+        if self.mini_list {
+            return match action {
+                Action::Cancel => {
+                    self.mini_list = false;
+                    true
+                }
+                Action::Play => {
+                    let before = self.active;
+                    self.run_action(Action::Play, count);
+                    if self.active != before || self.loading {
+                        self.mini_list = false;
+                    }
+                    true
+                }
+                _ => false,
+            };
+        }
+        match action {
+            Action::Up
+            | Action::Down
+            | Action::PageUp
+            | Action::PageDown
+            | Action::HalfUp
+            | Action::HalfDown
+            | Action::Top
+            | Action::Bottom
+            | Action::Play
+            | Action::Mark
+            | Action::MarkAll => {
+                self.mini_list = true;
+                true
+            }
+            Action::Search
+            | Action::TabNext
+            | Action::TabPrev
+            | Action::Tab1
+            | Action::Tab2
+            | Action::Tab3
+            | Action::Tab4 => {
+                self.mini_list = true;
+                false
+            }
+            _ => false,
         }
     }
 
@@ -291,6 +341,8 @@ impl App {
             Action::Stats => self.toggle_stats(),
             Action::Favorite => self.toggle_favorite(),
             Action::Favorites => self.set_only_favorites(!self.only_favorites),
+            Action::Layout => self.set_layout(self.config.layout.next()),
+            Action::Faceplate => self.set_faceplate(self.config.faceplate.next()),
             _ => {}
         }
     }
@@ -725,6 +777,24 @@ impl App {
                 },
             },
             "clock" => self.toggle_clock(),
+            "layout" => match arg {
+                None => self.set_layout(self.config.layout.next()),
+                Some(text) => match config::LayoutMode::from_name(text) {
+                    Some(mode) => self.set_layout(mode),
+                    None => {
+                        self.set_status(tr(self.config.language, "Layouts: auto, full, mini"), true)
+                    }
+                },
+            },
+            "faceplate" => match arg {
+                None => self.set_faceplate(self.config.faceplate.next()),
+                Some(text) => match config::Faceplate::from_name(text) {
+                    Some(plate) => self.set_faceplate(plate),
+                    None => {
+                        self.set_status(tr(self.config.language, "Faceplates: lcd, classic"), true)
+                    }
+                },
+            },
             "reload" => self.reload_config(),
             "folder" => self.open_picker(),
             "import" => {

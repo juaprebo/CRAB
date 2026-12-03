@@ -171,6 +171,37 @@ pub(crate) fn draw_lyrics(frame: &mut Frame, area: Rect, app: &mut App, theme: &
     );
 }
 
+pub(crate) fn track_labels(app: &App) -> (String, String) {
+    let lang = app.config.language;
+    match app.active {
+        Active::Spotify => (app.sp.title.clone(), app.sp.artist.clone()),
+        Active::Radio(_) => {
+            let live = app.live_title();
+            if live.is_empty() {
+                (app.title.clone(), app.artist.clone())
+            } else {
+                (live, app.title.clone())
+            }
+        }
+        Active::Local(_) | Active::Queue(_) | Active::Extra => {
+            (app.title.clone(), app.artist.clone())
+        }
+        Active::None => (String::from(tr(lang, "Nothing playing")), String::new()),
+    }
+}
+
+pub(crate) fn status_icon(app: &App) -> &'static str {
+    if app.loading {
+        "…"
+    } else if app.active == Active::None {
+        "■"
+    } else if app.is_playing() {
+        "▶"
+    } else {
+        "⏸"
+    }
+}
+
 pub(crate) fn draw_now_playing(frame: &mut Frame, area: Rect, app: &mut App, theme: &Theme) {
     let lang = app.config.language;
     if area.width == 0 || area.height == 0 {
@@ -192,30 +223,8 @@ pub(crate) fn draw_now_playing(frame: &mut Frame, area: Rect, app: &mut App, the
         Layout::vertical([Constraint::Length(1), Constraint::Length(1)]).areas(inner)
     };
 
-    let (title, artist) = match app.active {
-        Active::Spotify => (app.sp.title.clone(), app.sp.artist.clone()),
-        Active::Radio(_) => {
-            let live = app.live_title();
-            if live.is_empty() {
-                (app.title.clone(), app.artist.clone())
-            } else {
-                (live, app.title.clone())
-            }
-        }
-        Active::Local(_) | Active::Queue(_) | Active::Extra => {
-            (app.title.clone(), app.artist.clone())
-        }
-        Active::None => (String::from(tr(lang, "Nothing playing")), String::new()),
-    };
-    let icon = if app.loading {
-        "…"
-    } else if app.active == Active::None {
-        "■"
-    } else if app.is_playing() {
-        "▶"
-    } else {
-        "⏸"
-    };
+    let (title, artist) = track_labels(app);
+    let icon = status_icon(app);
     let mut spans = vec![
         Span::styled(format!("{icon} "), Style::default().fg(theme.accent)),
         Span::styled(

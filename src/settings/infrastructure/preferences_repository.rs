@@ -12,6 +12,8 @@ impl PreferencesRepository for TomlPreferencesRepository {
             PreferenceChange::Sort(sort) => config::pick_sort(sort),
             PreferenceChange::Clock(show) => config::pick_clock(show),
             PreferenceChange::Visualizer(style) => config::pick_visualizer(style),
+            PreferenceChange::Layout(mode) => config::pick_layout(mode),
+            PreferenceChange::Faceplate(plate) => config::pick_faceplate(plate),
             PreferenceChange::Equalizer(name) => config::pick_eq(&name),
             PreferenceChange::KeyPreset(name) => config::pick_preset(&name),
             PreferenceChange::CustomKey { action, keys, base } => {

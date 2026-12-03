@@ -1,3 +1,4 @@
+use super::layout::{Faceplate, LayoutMode};
 use super::visualizer::VizStyle;
 use crate::library::domain::library::SortKey;
 use anyhow::Result;
@@ -12,6 +13,8 @@ pub enum PreferenceChange {
     Sort(SortKey),
     Clock(bool),
     Visualizer(VizStyle),
+    Layout(LayoutMode),
+    Faceplate(Faceplate),
     Equalizer(String),
     KeyPreset(String),
     CustomKey {

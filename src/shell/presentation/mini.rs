@@ -1,0 +1,457 @@
+use crate::playback::domain::repeat::Repeat;
+use crate::playback::domain::spectrum::Spectrum;
+use crate::settings::infrastructure::config::{Faceplate, VisualizerConfig};
+use crate::settings::presentation::theme::Theme;
+use crate::shell::presentation::widgets::{centered, format_time, panel};
+use ratatui::Frame;
+use ratatui::layout::{Alignment, Constraint, Layout, Rect};
+use ratatui::style::{Modifier, Style};
+use ratatui::text::{Line, Span};
+use ratatui::widgets::Paragraph;
+use std::time::Duration;
+
+const MAX_WIDTH: u16 = 64;
+const MAX_BOXED_HEIGHT: u16 = 8;
+const VOLUME_CELLS: usize = 8;
+
+pub struct MiniView<'a> {
+    pub icon: &'static str,
+    pub title: String,
+    pub artist: String,
+    pub position: Duration,
+    pub total: Option<Duration>,
+    pub live: bool,
+    pub volume: f32,
+    pub muted: bool,
+    pub shuffle: bool,
+    pub repeat: Repeat,
+    pub eq: Option<String>,
+    pub sleep_minutes: Option<u64>,
+    pub message: Option<(String, bool)>,
+    pub tick: u64,
+    pub spectrum: &'a Spectrum,
+    pub viz: &'a VisualizerConfig,
+}
+
+pub fn marquee(text: &str, width: usize, tick: u64) -> String {
+    let chars: Vec<char> = text.chars().collect();
+    if width == 0 {
+        return String::new();
+    }
+    if chars.len() <= width {
+        return text.to_string();
+    }
+    let mut cycle = chars;
+    cycle.extend("   ".chars());
+    let start = (tick as usize) % cycle.len();
+    (0..width)
+        .map(|offset| cycle[(start + offset) % cycle.len()])
+        .collect()
+}
+
+fn headline(view: &MiniView) -> String {
+    if view.artist.is_empty() {
+        view.title.clone()
+    } else if view.title.is_empty() {
+        view.artist.clone()
+    } else {
+        format!("{} - {}", view.artist, view.title)
+    }
+}
+
+fn clock_text(view: &MiniView) -> (String, String) {
+    let elapsed = if view.live {
+        "LIVE".to_string()
+    } else {
+        format_time(view.position)
+    };
+    let total = match view.total {
+        Some(total) if !total.is_zero() => format_time(total),
+        _ => "--:--".to_string(),
+    };
+    (elapsed, total)
+}
+
+fn ratio(view: &MiniView) -> f64 {
+    match view.total {
+        Some(total) if !total.is_zero() => {
+            (view.position.as_secs_f64() / total.as_secs_f64()).clamp(0.0, 1.0)
+        }
+        _ => 0.0,
+    }
+}
+
+fn bar_spans(width: usize, ratio: f64, theme: &Theme) -> Vec<Span<'static>> {
+    if width == 0 {
+        return Vec::new();
+    }
+    let knob = ((ratio * (width.saturating_sub(1)) as f64).round() as usize).min(width - 1);
+    vec![
+        Span::styled("━".repeat(knob), Style::default().fg(theme.accent)),
+        Span::styled(
+            "●",
+            Style::default()
+                .fg(theme.accent)
+                .add_modifier(Modifier::BOLD),
+        ),
+        Span::styled(
+            "─".repeat(width - knob - 1),
+            Style::default().fg(theme.border),
+        ),
+    ]
+}
+
+fn progress_row(frame: &mut Frame, area: Rect, view: &MiniView, theme: &Theme) -> Rect {
+    let (elapsed, total) = clock_text(view);
+    let left = elapsed.chars().count() as u16 + 1;
+    let right = total.chars().count() as u16 + 1;
+    let [left_area, bar, right_area] = Layout::horizontal([
+        Constraint::Length(left.min(area.width)),
+        Constraint::Min(0),
+        Constraint::Length(right.min(area.width.saturating_sub(left))),
+    ])
+    .areas(area);
+    frame.render_widget(
+        Paragraph::new(Span::styled(
+            elapsed,
+            Style::default()
+                .fg(theme.accent)
+                .add_modifier(Modifier::BOLD),
+        )),
+        left_area,
+    );
+    frame.render_widget(
+        Paragraph::new(Line::from(bar_spans(
+            bar.width as usize,
+            ratio(view),
+            theme,
+        ))),
+        bar,
+    );
+    frame.render_widget(
+        Paragraph::new(Span::styled(
+            format!(" {total}"),
+            Style::default().fg(theme.dim),
+        ))
+        .alignment(Alignment::Right),
+        right_area,
+    );
+    bar
+}
+
+fn repeat_glyph(repeat: Repeat) -> Option<&'static str> {
+    match repeat {
+        Repeat::Off => None,
+        Repeat::All => Some("↻"),
+        Repeat::One => Some("↻1"),
+    }
+}
+
+fn status_row(frame: &mut Frame, area: Rect, view: &MiniView, theme: &Theme) {
+    if let Some((message, is_error)) = &view.message {
+        let color = if *is_error {
+            theme.error
+        } else {
+            theme.secondary
+        };
+        frame.render_widget(
+            Paragraph::new(Span::styled(message.clone(), Style::default().fg(color))),
+            area,
+        );
+        return;
+    }
+    let level = if view.muted { 0.0 } else { view.volume };
+    let filled = ((level * VOLUME_CELLS as f32).round() as usize).min(VOLUME_CELLS);
+    let mut spans = vec![
+        Span::styled("VOL ", Style::default().fg(theme.dim)),
+        Span::styled("▮".repeat(filled), Style::default().fg(theme.secondary)),
+        Span::styled(
+            "▯".repeat(VOLUME_CELLS - filled),
+            Style::default().fg(theme.border),
+        ),
+    ];
+    if view.muted {
+        spans.push(Span::styled(" MUTE", Style::default().fg(theme.error)));
+    }
+    let mut tags: Vec<String> = Vec::new();
+    if view.shuffle {
+        tags.push("⇄".to_string());
+    }
+    if let Some(glyph) = repeat_glyph(view.repeat) {
+        tags.push(glyph.to_string());
+    }
+    if let Some(eq) = &view.eq {
+        tags.push(format!("EQ {}", eq.to_uppercase()));
+    }
+    if let Some(minutes) = view.sleep_minutes {
+        tags.push(format!("SLEEP {minutes}"));
+    }
+    if !tags.is_empty() {
+        spans.push(Span::styled(
+            format!("  {}", tags.join("  ")),
+            Style::default().fg(theme.accent),
+        ));
+    }
+    frame.render_widget(Paragraph::new(Line::from(spans)), area);
+}
+
+fn visualizer_row(frame: &mut Frame, area: Rect, view: &MiniView, theme: &Theme) {
+    if area.width == 0 || area.height == 0 {
+        return;
+    }
+    crate::shell::presentation::terminal::render_visualizer(
+        frame,
+        area,
+        view.spectrum,
+        view.viz,
+        theme,
+    );
+}
+
+fn title_row(frame: &mut Frame, area: Rect, view: &MiniView, theme: &Theme) {
+    title_text_row(frame, area, view, theme, headline(view));
+}
+
+fn title_text_row(frame: &mut Frame, area: Rect, view: &MiniView, theme: &Theme, line: String) {
+    let text_width = (area.width as usize).saturating_sub(2);
+    let text = marquee(&line, text_width, view.tick);
+    frame.render_widget(
+        Paragraph::new(Line::from(vec![
+            Span::styled(format!("{} ", view.icon), Style::default().fg(theme.accent)),
+            Span::styled(
+                text,
+                Style::default().fg(theme.text).add_modifier(Modifier::BOLD),
+            ),
+        ])),
+        area,
+    );
+}
+
+fn rows(area: Rect, count: u16) -> Vec<Rect> {
+    Layout::vertical(vec![Constraint::Length(1); count as usize])
+        .split(area)
+        .to_vec()
+}
+
+fn lcd(frame: &mut Frame, area: Rect, view: &MiniView, theme: &Theme) -> Rect {
+    let width = area.width.min(MAX_WIDTH);
+    let boxed = area.height >= 6 && width >= 24;
+    let height = if boxed {
+        area.height.min(MAX_BOXED_HEIGHT)
+    } else {
+        area.height.min(4)
+    };
+    let rect = centered(area, width, height);
+    let inner = if boxed {
+        let block = panel(theme, "CRAB".to_string());
+        let inner = block.inner(rect);
+        frame.render_widget(block, rect);
+        inner
+    } else {
+        rect
+    };
+    match inner.height {
+        0 => Rect::default(),
+        1 => {
+            title_row(frame, inner, view, theme);
+            Rect::default()
+        }
+        2 => {
+            let r = rows(inner, 2);
+            title_row(frame, r[0], view, theme);
+            progress_row(frame, r[1], view, theme)
+        }
+        3 => {
+            let r = rows(inner, 3);
+            title_row(frame, r[0], view, theme);
+            let bar = progress_row(frame, r[1], view, theme);
+            status_row(frame, r[2], view, theme);
+            bar
+        }
+        n => {
+            let [title, progress, viz, status] = Layout::vertical([
+                Constraint::Length(1),
+                Constraint::Length(1),
+                Constraint::Length(n - 3),
+                Constraint::Length(1),
+            ])
+            .areas(inner);
+            title_row(frame, title, view, theme);
+            let bar = progress_row(frame, progress, view, theme);
+            visualizer_row(frame, viz, view, theme);
+            status_row(frame, status, view, theme);
+            bar
+        }
+    }
+}
+
+fn classic(frame: &mut Frame, area: Rect, view: &MiniView, theme: &Theme) -> Rect {
+    let height = area.height.min(4);
+    let rect = centered(area, area.width.min(MAX_WIDTH), height);
+    match rect.height {
+        0 => Rect::default(),
+        1 => {
+            title_row(frame, rect, view, theme);
+            Rect::default()
+        }
+        2 => {
+            let r = rows(rect, 2);
+            title_row(frame, r[0], view, theme);
+            progress_row(frame, r[1], view, theme)
+        }
+        3 => {
+            let r = rows(rect, 3);
+            title_text_row(frame, r[0], view, theme, view.title.clone());
+            artist_row(frame, r[1], view, theme);
+            progress_row(frame, r[2], view, theme)
+        }
+        _ => {
+            let r = rows(rect, 4);
+            title_text_row(frame, r[0], view, theme, view.title.clone());
+            artist_row(frame, r[1], view, theme);
+            let bar = progress_row(frame, r[2], view, theme);
+            status_row(frame, r[3], view, theme);
+            bar
+        }
+    }
+}
+
+fn artist_row(frame: &mut Frame, area: Rect, view: &MiniView, theme: &Theme) {
+    let text = marquee(
+        &view.artist,
+        (area.width as usize).saturating_sub(2),
+        view.tick,
+    );
+    frame.render_widget(
+        Paragraph::new(Span::styled(
+            format!("  {text}"),
+            Style::default().fg(theme.dim),
+        )),
+        area,
+    );
+}
+
+pub fn draw_faceplate(
+    frame: &mut Frame,
+    area: Rect,
+    plate: Faceplate,
+    view: &MiniView,
+    theme: &Theme,
+) -> Rect {
+    if area.width == 0 || area.height == 0 {
+        return Rect::default();
+    }
+    match plate {
+        Faceplate::Lcd => lcd(frame, area, view, theme),
+        Faceplate::Classic => classic(frame, area, view, theme),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::settings::presentation::theme::builtin_themes;
+    use ratatui::{Terminal, backend::TestBackend};
+
+    fn render(plate: Faceplate, width: u16, height: u16, view: &MiniView) -> (String, Rect) {
+        let theme = &builtin_themes()[0];
+        let mut terminal = Terminal::new(TestBackend::new(width, height)).unwrap();
+        let mut bar = Rect::default();
+        terminal
+            .draw(|frame| bar = draw_faceplate(frame, frame.area(), plate, view, theme))
+            .unwrap();
+        let buffer = terminal.backend().buffer().clone();
+        let mut out = String::new();
+        for y in 0..buffer.area.height {
+            for x in 0..buffer.area.width {
+                out.push_str(buffer[(x, y)].symbol());
+            }
+            out.push('\n');
+        }
+        (out, bar)
+    }
+
+    fn view<'a>(spectrum: &'a Spectrum, viz: &'a VisualizerConfig) -> MiniView<'a> {
+        MiniView {
+            icon: "▶",
+            title: "Track Title".into(),
+            artist: "Artist Name".into(),
+            position: Duration::from_secs(161),
+            total: Some(Duration::from_secs(252)),
+            live: false,
+            volume: 0.6,
+            muted: false,
+            shuffle: true,
+            repeat: Repeat::All,
+            eq: Some("rock".into()),
+            sleep_minutes: Some(30),
+            message: None,
+            tick: 0,
+            spectrum,
+            viz,
+        }
+    }
+
+    #[test]
+    fn marquee_scrolls_long_text_and_keeps_short_text_still() {
+        assert_eq!(marquee("abc", 5, 7), "abc");
+        assert_eq!(marquee("abcdef", 4, 0), "abcd");
+        assert_eq!(marquee("abcdef", 4, 2), "cdef");
+        assert_eq!(marquee("abcdef", 4, 4), "ef  ");
+        assert_eq!(marquee("abcdef", 4, 9), marquee("abcdef", 4, 0));
+        assert_eq!(marquee("abcdef", 0, 3), "");
+    }
+
+    #[test]
+    fn lcd_shows_title_time_volume_and_flags() {
+        let spectrum = Spectrum::new();
+        let viz = VisualizerConfig::default();
+        let (text, bar) = render(Faceplate::Lcd, 40, 8, &view(&spectrum, &viz));
+        assert!(text.contains("Artist Name - Track Title"));
+        assert!(text.contains("02:41"));
+        assert!(text.contains("04:12"));
+        assert!(text.contains("VOL"));
+        assert!(text.contains("EQ ROCK"));
+        assert!(text.contains("SLEEP 30"));
+        assert!(text.contains('⇄'));
+        assert!(text.contains('↻'));
+        assert!(bar.width > 0 && bar.height == 1);
+    }
+
+    #[test]
+    fn classic_has_no_frame_and_shows_artist_apart() {
+        let spectrum = Spectrum::new();
+        let viz = VisualizerConfig::default();
+        let (text, bar) = render(Faceplate::Classic, 40, 4, &view(&spectrum, &viz));
+        assert!(!text.contains('╭'));
+        assert!(text.contains("Track Title"));
+        assert!(!text.contains("Artist Name - Track Title"));
+        assert_eq!(text.matches("Artist Name").count(), 1);
+        assert!(text.contains("02:41"));
+        assert!(bar.width > 0);
+    }
+
+    #[test]
+    fn faceplates_degrade_without_panicking_in_any_size() {
+        let spectrum = Spectrum::new();
+        let viz = VisualizerConfig::default();
+        for plate in Faceplate::ALL {
+            for width in [0, 1, 5, 20, 24, 40, 80] {
+                for height in [0, 1, 2, 3, 4, 5, 6, 7, 9, 20] {
+                    let (_, bar) = render(plate, width, height, &view(&spectrum, &viz));
+                    assert!(bar.right() <= width && bar.bottom() <= height);
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_message_replaces_the_status_row() {
+        let spectrum = Spectrum::new();
+        let viz = VisualizerConfig::default();
+        let mut shown = view(&spectrum, &viz);
+        shown.message = Some(("Repeat all".into(), false));
+        let (text, _) = render(Faceplate::Lcd, 40, 6, &shown);
+        assert!(text.contains("Repeat all"));
+    }
+}

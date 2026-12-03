@@ -370,5 +370,13 @@
   "CRAB uses {cpu}% of one core and {memory} of memory, running for {uptime}": "CRAB usa el {cpu}% de un núcleo y {memory} de memoria; tiempo activo: {uptime}",
   "Station search failed: {error}": "Ha fallado la búsqueda de emisoras: {error}",
   "No audio file to open": "No hay ningún archivo de audio que abrir",
-  "Opened files": "Archivos abiertos"
+  "Opened files": "Archivos abiertos",
+  "layout: auto, full or mini player": "disposición: automática, completa o reproductor mini",
+  "mini player faceplate: lcd or classic": "frontal del reproductor mini: lcd o clásico",
+  "Layout: {arg0}": "Disposición: {arg0}",
+  "Layout not saved: {error}": "No se ha guardado la disposición: {error}",
+  "Faceplate: {arg0}": "Frontal: {arg0}",
+  "Faceplate not saved: {error}": "No se ha guardado el frontal: {error}",
+  "Layouts: auto, full, mini": "Disposiciones: auto, full, mini",
+  "Faceplates: lcd, classic": "Frontales: lcd, classic"
 }

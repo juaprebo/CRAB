@@ -88,16 +88,9 @@ impl Widget for SpectrumView<'_> {
     }
 }
 
-pub fn draw(frame: &mut Frame, app: &mut App) {
+fn draw_screen(frame: &mut Frame, app: &mut App, theme: &Theme, area: Rect) {
     let lang = app.config.language;
-    let theme = app.theme().clone();
-    let area = frame.area();
-    if let Some(background) = theme.background {
-        frame.render_widget(
-            Block::default().style(Style::default().bg(background)),
-            area,
-        );
-    }
+    let theme = theme.clone();
     let screen = crate::shell::presentation::responsive::Screen::new(area);
     let (header, body, viz, now, footer) = (
         screen.header,
@@ -144,6 +137,26 @@ pub fn draw(frame: &mut Frame, app: &mut App) {
     }
     draw_now_playing(frame, now, app, &theme);
     draw_footer(frame, footer, app, &theme, screen.compact);
+}
+
+pub fn draw(frame: &mut Frame, app: &mut App) {
+    let lang = app.config.language;
+    let theme = app.theme().clone();
+    let area = frame.area();
+    if let Some(background) = theme.background {
+        frame.render_widget(
+            Block::default().style(Style::default().bg(background)),
+            area,
+        );
+    }
+    let mini = crate::shell::presentation::responsive::wants_mini(area, app.config.layout);
+    app.mini = mini;
+    app.mini_list = app.mini_list && mini;
+    if mini {
+        draw_mini_screen(frame, app, &theme, area);
+    } else {
+        draw_screen(frame, app, &theme, area);
+    }
     if let Some(picker) = app.picker.as_mut() {
         draw_picker(lang, frame, area, picker, &theme);
     }
@@ -762,6 +775,8 @@ const HELP: &[(&str, &str)] = &[
     ("@stats", "show or hide CPU and memory used by CRAB"),
     ("@visualizer", "next visualizer"),
     ("@clock", "show or hide the clock"),
+    ("@layout", "layout: auto, full or mini player"),
+    ("@faceplate", "mini player faceplate: lcd or classic"),
     ("@theme", "theme picker"),
     ("@reload", "reload the configuration"),
     ("@help", "this help"),
@@ -949,11 +964,19 @@ fn draw_name_prompt(frame: &mut Frame, area: Rect, app: &App, theme: &Theme) {
 }
 
 fn draw_spectrum(frame: &mut Frame, area: Rect, app: &App, theme: &Theme) {
-    let config = &app.config.visualizer;
-    let block = panel(theme, config.style.title().to_string());
+    let block = panel(theme, app.config.visualizer.style.title().to_string());
     let inner = block.inner(area);
     frame.render_widget(block, area);
-    let spectrum = &app.spectrum;
+    render_visualizer(frame, inner, &app.spectrum, &app.config.visualizer, theme);
+}
+
+pub(crate) fn render_visualizer(
+    frame: &mut Frame,
+    inner: Rect,
+    spectrum: &crate::playback::domain::spectrum::Spectrum,
+    config: &VisualizerConfig,
+    theme: &Theme,
+) {
     match config.style {
         VizStyle::Bars => frame.render_widget(
             SpectrumView {
@@ -998,6 +1021,78 @@ fn draw_spectrum(frame: &mut Frame, area: Rect, app: &App, theme: &Theme) {
             inner,
         ),
     }
+}
+
+fn draw_mini_screen(frame: &mut Frame, app: &mut App, theme: &Theme, area: Rect) {
+    let lang = app.config.language;
+    app.cover_area = None;
+    app.hit.tabs.clear();
+    app.hit.body = Rect::default();
+    app.hit.progress = Rect::default();
+    if app.mini_list {
+        let title = match app.tab {
+            Tab::Library => tr(lang, "Library"),
+            Tab::Playlists => tr(lang, "Playlists"),
+            Tab::Radio => tr(lang, "Radio"),
+            Tab::Spotify => tr(lang, "Spotify"),
+        };
+        let inner = overlay_block(frame, area, theme, title.to_string());
+        app.hit.body = inner;
+        match app.tab {
+            Tab::Library => draw_library(frame, inner, app, theme),
+            Tab::Playlists => draw_playlists(frame, inner, app, theme),
+            Tab::Radio => draw_radio(frame, inner, app, theme),
+            Tab::Spotify => draw_spotify(frame, inner, app, theme),
+        }
+        return;
+    }
+    let (title, artist) = crate::playback::presentation::views::track_labels(app);
+    let message = if let Some(input) = &app.cmdline {
+        Some((format!(":{input}▏"), false))
+    } else if !app.status.is_empty() {
+        Some((app.status.clone(), app.status_is_error))
+    } else {
+        None
+    };
+    let tick = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|elapsed| elapsed.as_millis() as u64 / 300)
+        .unwrap_or(0);
+    let view = crate::shell::presentation::mini::MiniView {
+        icon: crate::playback::presentation::views::status_icon(app),
+        title,
+        artist,
+        position: app.position(),
+        total: app.total(),
+        live: matches!(
+            app.active,
+            crate::shell::presentation::controller::Active::Radio(_)
+        ) && !app.loading,
+        volume: app.volume(),
+        muted: app.muted,
+        shuffle: app.shuffle,
+        repeat: app.repeat,
+        eq: app
+            .config
+            .audio
+            .eq_gains()
+            .iter()
+            .any(|gain| gain.abs() >= 0.05)
+            .then(|| app.config.audio.eq.clone()),
+        sleep_minutes: app.sleep_left().map(|left| left.as_secs().div_ceil(60)),
+        message,
+        tick,
+        spectrum: &app.spectrum,
+        viz: &app.config.visualizer,
+    };
+    let bar = crate::shell::presentation::mini::draw_faceplate(
+        frame,
+        area,
+        app.config.faceplate,
+        &view,
+        theme,
+    );
+    app.hit.progress = bar;
 }
 
 fn draw_footer(frame: &mut Frame, area: Rect, app: &App, theme: &Theme, compact: bool) {

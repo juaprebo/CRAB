@@ -61,6 +61,8 @@ pub enum Action {
     Stats,
     Favorite,
     Favorites,
+    Layout,
+    Faceplate,
 }
 
 impl Action {
@@ -140,6 +142,8 @@ pub const TABLE: &[(Action, &str, &[&str], &[&str])] = &[
     (Action::Stats, "stats", &["I"], &[]),
     (Action::Favorite, "favorite", &["f"], &[]),
     (Action::Favorites, "favorites", &["F"], &[]),
+    (Action::Layout, "layout", &["M"], &[]),
+    (Action::Faceplate, "faceplate", &["U"], &[]),
 ];
 
 pub fn action_name(action: Action) -> &'static str {
