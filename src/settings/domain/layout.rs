@@ -42,15 +42,19 @@ pub enum Faceplate {
     Slim,
     Stage,
     Digits,
+    Cassette,
+    Cover,
 }
 
 impl Faceplate {
-    pub const ALL: [Faceplate; 5] = [
+    pub const ALL: [Faceplate; 7] = [
         Faceplate::Lcd,
         Faceplate::Classic,
         Faceplate::Slim,
         Faceplate::Stage,
         Faceplate::Digits,
+        Faceplate::Cassette,
+        Faceplate::Cover,
     ];
 
     pub fn from_name(name: &str) -> Option<Faceplate> {
@@ -67,6 +71,8 @@ impl Faceplate {
             Faceplate::Slim => "slim",
             Faceplate::Stage => "stage",
             Faceplate::Digits => "digits",
+            Faceplate::Cassette => "cassette",
+            Faceplate::Cover => "cover",
         }
     }
 
@@ -88,7 +94,8 @@ mod tests {
         assert_eq!(LayoutMode::from_name("tiny"), None);
         assert_eq!(Faceplate::Lcd.next(), Faceplate::Classic);
         assert_eq!(Faceplate::Classic.next(), Faceplate::Slim);
-        assert_eq!(Faceplate::Digits.next(), Faceplate::Lcd);
+        assert_eq!(Faceplate::Digits.next(), Faceplate::Cassette);
+        assert_eq!(Faceplate::Cover.next(), Faceplate::Lcd);
         assert_eq!(Faceplate::from_name("STAGE"), Some(Faceplate::Stage));
         assert_eq!(Faceplate::from_name("Classic"), Some(Faceplate::Classic));
     }

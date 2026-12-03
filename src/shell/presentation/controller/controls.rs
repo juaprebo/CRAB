@@ -793,7 +793,7 @@ impl App {
                     None => self.set_status(
                         tr(
                             self.config.language,
-                            "Faceplates: lcd, classic, slim, stage, digits",
+                            "Faceplates: lcd, classic, slim, stage, digits, cassette, cover",
                         ),
                         true,
                     ),

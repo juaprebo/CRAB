@@ -240,8 +240,11 @@ mod tests {
         assert_eq!(candidates("sort ", &none).1.len(), 4);
         assert_eq!(
             candidates("faceplate ", &none).1,
-            ["lcd", "classic", "slim", "stage", "digits"]
+            [
+                "lcd", "classic", "slim", "stage", "digits", "cassette", "cover"
+            ]
         );
+        assert_eq!(candidates("faceplate ca", &none).1, ["cassette"]);
         assert_eq!(candidates("faceplate s", &none).1, ["slim", "stage"]);
         assert_eq!(candidates("layout m", &none).1, ["mini"]);
         assert_eq!(candidates("view al", &none).1, ["albums"]);

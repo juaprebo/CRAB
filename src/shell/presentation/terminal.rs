@@ -1066,6 +1066,8 @@ fn draw_mini_screen(frame: &mut Frame, app: &mut App, theme: &Theme, area: Rect)
         .unwrap_or(0);
     let view = crate::shell::presentation::mini::MiniView {
         icon: crate::playback::presentation::views::status_icon(app),
+        playing: app.is_playing(),
+        cover: app.mini_cover(),
         title,
         artist,
         position: app.position(),

@@ -1,13 +1,14 @@
 use crate::playback::domain::repeat::Repeat;
 use crate::playback::domain::spectrum::Spectrum;
+use crate::playback::infrastructure::artwork::Cover;
 use crate::settings::infrastructure::config::{Faceplate, VisualizerConfig};
 use crate::settings::presentation::theme::Theme;
-use crate::shell::presentation::widgets::{centered, format_time, panel};
+use crate::shell::presentation::widgets::{centered, format_time, paint_art, panel};
 use ratatui::Frame;
 use ratatui::layout::{Alignment, Constraint, Layout, Rect};
 use ratatui::style::{Modifier, Style};
 use ratatui::text::{Line, Span};
-use ratatui::widgets::Paragraph;
+use ratatui::widgets::{Block, BorderType, Borders, Paragraph};
 use std::time::Duration;
 
 const MAX_WIDTH: u16 = 64;
@@ -22,6 +23,8 @@ pub struct CommandLine {
 
 pub struct MiniView<'a> {
     pub icon: &'static str,
+    pub playing: bool,
+    pub cover: Option<&'a Cover>,
     pub title: String,
     pub artist: String,
     pub position: Duration,
@@ -588,6 +591,110 @@ fn command_row(frame: &mut Frame, area: Rect, command: &CommandLine, theme: &The
     frame.render_widget(Paragraph::new(Line::from(spans)), area);
 }
 
+const REELS: [&str; 4] = ["◐", "◓", "◑", "◒"];
+
+fn reel_row(frame: &mut Frame, area: Rect, view: &MiniView, theme: &Theme) {
+    if area.width < 12 || area.height == 0 {
+        return;
+    }
+    let step = if view.playing { view.tick as usize } else { 0 };
+    let left = REELS[step % 4];
+    let right = REELS[(4 - step % 4) % 4];
+    let span = (area.width as usize).saturating_sub(10).min(40);
+    let spans = vec![
+        Span::styled(
+            format!("({left})"),
+            Style::default()
+                .fg(theme.accent)
+                .add_modifier(Modifier::BOLD),
+        ),
+        Span::styled(
+            format!(" {} ", "═".repeat(span)),
+            Style::default().fg(theme.border),
+        ),
+        Span::styled(
+            format!("({right})"),
+            Style::default()
+                .fg(theme.accent)
+                .add_modifier(Modifier::BOLD),
+        ),
+    ];
+    frame.render_widget(
+        Paragraph::new(Line::from(spans)).alignment(Alignment::Center),
+        area,
+    );
+}
+
+fn cassette(frame: &mut Frame, area: Rect, view: &MiniView, theme: &Theme) -> Rect {
+    let width = area.width.min(MAX_WIDTH);
+    if area.height < 6 || width < 24 {
+        return lcd(frame, area, view, theme);
+    }
+    let rect = centered(area, width, area.height.min(7));
+    let block = panel(theme, "TAPE".to_string());
+    let inner = block.inner(rect);
+    frame.render_widget(block, rect);
+    let [title, reels, progress, status] = Layout::vertical([
+        Constraint::Length(1),
+        Constraint::Min(1),
+        Constraint::Length(1),
+        Constraint::Length(1),
+    ])
+    .areas(inner);
+    title_row(frame, title, view, theme);
+    let reel_line = Rect::new(reels.x, reels.y + reels.height / 2, reels.width, 1);
+    reel_row(frame, reel_line, view, theme);
+    let bar = progress_row(frame, progress, view, theme);
+    status_row(frame, status, view, theme);
+    bar
+}
+
+fn cover(frame: &mut Frame, area: Rect, view: &MiniView, theme: &Theme) -> Rect {
+    if area.height < 4 || area.width < 30 {
+        return slim(frame, area, view, theme);
+    }
+    let height = area.height.min(6);
+    let art_width = (height * 2).min(area.width / 3);
+    let rect = centered(area, area.width.min(MAX_WIDTH), height);
+    let [art, info] =
+        Layout::horizontal([Constraint::Length(art_width), Constraint::Min(0)]).areas(rect);
+    match view.cover {
+        Some(cover) => {
+            let cells = cover.cells(art.width, art.height);
+            paint_art(frame.buffer_mut(), &cells, art, theme, 1.0);
+        }
+        None => {
+            let block = Block::default()
+                .borders(Borders::ALL)
+                .border_type(BorderType::Rounded)
+                .border_style(Style::default().fg(theme.border));
+            let inner = block.inner(art);
+            frame.render_widget(block, art);
+            frame.render_widget(
+                Paragraph::new("♪")
+                    .alignment(Alignment::Center)
+                    .style(Style::default().fg(theme.dim)),
+                Rect::new(inner.x, inner.y + inner.height / 2, inner.width, 1),
+            );
+        }
+    }
+    let info = Rect::new(
+        info.x + 1,
+        info.y,
+        info.width.saturating_sub(1),
+        info.height,
+    );
+    let lines = info.height.min(4);
+    let r = rows(Rect::new(info.x, info.y, info.width, lines), lines);
+    title_text_row(frame, r[0], view, theme, view.title.clone());
+    artist_row(frame, r[1], view, theme);
+    let bar = progress_row(frame, r[2], view, theme);
+    if lines >= 4 {
+        status_row(frame, r[3], view, theme);
+    }
+    bar
+}
+
 pub fn draw_faceplate(
     frame: &mut Frame,
     area: Rect,
@@ -616,6 +723,8 @@ pub fn draw_faceplate(
             Faceplate::Slim => slim(frame, plate_area, view, theme),
             Faceplate::Stage => stage(frame, plate_area, view, theme),
             Faceplate::Digits => digits(frame, plate_area, view, theme),
+            Faceplate::Cassette => cassette(frame, plate_area, view, theme),
+            Faceplate::Cover => cover(frame, plate_area, view, theme),
         }
     };
     if let (Some(command), Some(command_area)) = (&view.command, command_area) {
@@ -651,6 +760,8 @@ mod tests {
     fn view<'a>(spectrum: &'a Spectrum, viz: &'a VisualizerConfig) -> MiniView<'a> {
         MiniView {
             icon: "▶",
+            playing: true,
+            cover: None,
             title: "Track Title".into(),
             artist: "Artist Name".into(),
             position: Duration::from_secs(161),
@@ -737,6 +848,25 @@ mod tests {
         let (slim, _) = render(Faceplate::Slim, 44, 3, &view(&spectrum, &viz));
         assert!(slim.contains("02:41 / 04:12"));
         assert!(slim.contains("vol 60%"));
+    }
+
+    #[test]
+    fn cassette_and_cover_fall_back_when_small_and_draw_when_large() {
+        let spectrum = Spectrum::new();
+        let viz = VisualizerConfig::default();
+        let (tape, bar) = render(Faceplate::Cassette, 44, 7, &view(&spectrum, &viz));
+        assert!(tape.contains("TAPE"));
+        assert!(tape.contains("(◐)") || tape.contains("(◓)"));
+        assert!(tape.contains("02:41"));
+        assert!(bar.width > 0);
+        let (small_tape, _) = render(Faceplate::Cassette, 44, 4, &view(&spectrum, &viz));
+        assert!(small_tape.contains("VOL"));
+        let (with_art, _) = render(Faceplate::Cover, 44, 5, &view(&spectrum, &viz));
+        assert!(with_art.contains('♪'));
+        assert!(with_art.contains("Track Title"));
+        assert!(with_art.contains("Artist Name"));
+        let (small_cover, _) = render(Faceplate::Cover, 44, 3, &view(&spectrum, &viz));
+        assert!(small_cover.contains("vol 60%"));
     }
 
     #[test]

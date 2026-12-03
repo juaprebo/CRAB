@@ -140,6 +140,39 @@ impl App {
         }
     }
 
+    pub fn mini_cover(&self) -> Option<&Cover> {
+        match self.active {
+            Active::Spotify => self.spotify_cover.as_ref(),
+            Active::Local(_) | Active::Queue(_) | Active::Extra => self.playing_cover.as_ref(),
+            _ => None,
+        }
+    }
+
+    pub(super) fn refresh_playing_cover(&mut self) {
+        let wanted = self.mini && self.config.faceplate == config::Faceplate::Cover;
+        let path = match self.active {
+            Active::Local(_) | Active::Queue(_) | Active::Extra if wanted => {
+                self.current_path.clone()
+            }
+            _ => None,
+        };
+        if path == self.playing_cover_for {
+            return;
+        }
+        self.playing_cover_for = path.clone();
+        self.playing_cover = None;
+        self.playing_cover_rx = path.map(|path| {
+            let (tx, rx) = channel();
+            std::thread::spawn(move || {
+                let cover = library_store::read_cover(&path)
+                    .as_deref()
+                    .and_then(cover::decode);
+                let _ = tx.send(cover);
+            });
+            rx
+        });
+    }
+
     pub(super) fn refresh_browser_cover(&mut self) {
         let path = match self.tab {
             Tab::Library if self.browser.is_album() => self

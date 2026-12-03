@@ -378,5 +378,5 @@
   "Faceplate: {arg0}": "Frontal: {arg0}",
   "Faceplate not saved: {error}": "No se ha guardado el frontal: {error}",
   "Layouts: auto, full, mini": "Disposiciones: auto, full, mini",
-  "Faceplates: lcd, classic, slim, stage, digits": "Frontales: lcd, classic, slim, stage, digits"
+  "Faceplates: lcd, classic, slim, stage, digits, cassette, cover": "Frontales: lcd, classic, slim, stage, digits"
 }

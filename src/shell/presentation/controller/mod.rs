@@ -242,6 +242,9 @@ pub struct App {
     spotify_cover_rx: Option<Receiver<Option<Cover>>>,
     browser_cover_for: Option<PathBuf>,
     browser_cover_rx: Option<Receiver<Option<Cover>>>,
+    pub playing_cover: Option<Cover>,
+    playing_cover_for: Option<PathBuf>,
+    playing_cover_rx: Option<Receiver<Option<Cover>>>,
     pub radio_state: ListState,
     pub active: Active,
     pub loading: bool,
@@ -434,6 +437,9 @@ impl App {
             spotify_cover_rx: None,
             browser_cover_for: None,
             browser_cover_rx: None,
+            playing_cover: None,
+            playing_cover_for: None,
+            playing_cover_rx: None,
             radio_state,
             active: Active::None,
             loading: false,
@@ -611,6 +617,13 @@ impl App {
 
     pub fn tick(&mut self, bars: usize) {
         self.refresh_browser_cover();
+        self.refresh_playing_cover();
+        if let Some(rx) = &self.playing_cover_rx
+            && let Ok(cover) = rx.try_recv()
+        {
+            self.playing_cover = cover;
+            self.playing_cover_rx = None;
+        }
         if let Some(rx) = &self.spotify_cover_rx
             && let Ok(cover) = rx.try_recv()
         {

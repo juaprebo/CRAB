@@ -378,5 +378,5 @@
   "Faceplate: {arg0}": "Faceplate: {arg0}",
   "Faceplate not saved: {error}": "Faceplate not saved: {error}",
   "Layouts: auto, full, mini": "Layouts: auto, full, mini",
-  "Faceplates: lcd, classic, slim, stage, digits": "Faceplates: lcd, classic, slim, stage, digits"
+  "Faceplates: lcd, classic, slim, stage, digits, cassette, cover": "Faceplates: lcd, classic, slim, stage, digits, cassette, cover"
 }
