@@ -118,6 +118,14 @@ fn values(name: &str, themes: &[String]) -> Vec<String> {
             .iter()
             .map(|s| s.name().to_string())
             .collect(),
+        "layout" => crate::settings::domain::layout::LayoutMode::ALL
+            .iter()
+            .map(|m| m.name().to_string())
+            .collect(),
+        "faceplate" => crate::settings::domain::layout::Faceplate::ALL
+            .iter()
+            .map(|p| p.name().to_string())
+            .collect(),
         "keys" => words(&["crab", "vim", "custom"]),
         "tab" => words(&["library", "playlists", "radio", "spotify"]),
         "sleep" | "fade" => words(&["off"]),
@@ -230,6 +238,12 @@ mod tests {
         assert_eq!(base, "eq ");
         assert_eq!(list, ["rock"]);
         assert_eq!(candidates("sort ", &none).1.len(), 4);
+        assert_eq!(
+            candidates("faceplate ", &none).1,
+            ["lcd", "classic", "slim", "stage", "digits"]
+        );
+        assert_eq!(candidates("faceplate s", &none).1, ["slim", "stage"]);
+        assert_eq!(candidates("layout m", &none).1, ["mini"]);
         assert_eq!(candidates("view al", &none).1, ["albums"]);
         assert_eq!(candidates("vol 5", &none).1.len(), 0);
         let themes = vec!["synthwave".to_string(), "solar".to_string()];
