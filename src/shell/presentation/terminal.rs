@@ -776,7 +776,7 @@ const HELP: &[(&str, &str)] = &[
     ("@visualizer", "next visualizer"),
     ("@clock", "show or hide the clock"),
     ("@layout", "layout: auto, full or mini player"),
-    ("@faceplate", "mini player faceplate: lcd or classic"),
+    ("@faceplate", "mini player faceplate: next or by name"),
     ("@theme", "theme picker"),
     ("@reload", "reload the configuration"),
     ("@help", "this help"),

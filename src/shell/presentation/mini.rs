@@ -331,6 +331,221 @@ fn artist_row(frame: &mut Frame, area: Rect, view: &MiniView, theme: &Theme) {
     );
 }
 
+fn tag_text(view: &MiniView) -> String {
+    let mut parts: Vec<String> = Vec::new();
+    if view.muted {
+        parts.push("MUTE".to_string());
+    } else {
+        parts.push(format!("vol {:.0}%", view.volume * 100.0));
+    }
+    if view.shuffle {
+        parts.push("⇄".to_string());
+    }
+    if let Some(glyph) = repeat_glyph(view.repeat) {
+        parts.push(glyph.to_string());
+    }
+    parts.join("  ")
+}
+
+fn message_row(frame: &mut Frame, area: Rect, message: &(String, bool), theme: &Theme) {
+    let color = if message.1 {
+        theme.error
+    } else {
+        theme.secondary
+    };
+    frame.render_widget(
+        Paragraph::new(Span::styled(message.0.clone(), Style::default().fg(color))),
+        area,
+    );
+}
+
+fn info_row(frame: &mut Frame, area: Rect, view: &MiniView, theme: &Theme) {
+    if let Some(message) = &view.message {
+        message_row(frame, area, message, theme);
+        return;
+    }
+    let tags = tag_text(view);
+    let [left, right] = Layout::horizontal([
+        Constraint::Min(0),
+        Constraint::Length((tags.chars().count() as u16 + 1).min(area.width)),
+    ])
+    .areas(area);
+    artist_row(frame, left, view, theme);
+    frame.render_widget(
+        Paragraph::new(Span::styled(tags, Style::default().fg(theme.accent)))
+            .alignment(Alignment::Right),
+        right,
+    );
+}
+
+fn header_row(frame: &mut Frame, area: Rect, view: &MiniView, theme: &Theme, line: String) {
+    let (elapsed, total) = clock_text(view);
+    let time = format!("{elapsed} / {total}");
+    let [left, right] = Layout::horizontal([
+        Constraint::Min(0),
+        Constraint::Length((time.chars().count() as u16 + 1).min(area.width)),
+    ])
+    .areas(area);
+    title_text_row(frame, left, view, theme, line);
+    frame.render_widget(
+        Paragraph::new(Span::styled(time, Style::default().fg(theme.dim)))
+            .alignment(Alignment::Right),
+        right,
+    );
+}
+
+fn bar_row(frame: &mut Frame, area: Rect, view: &MiniView, theme: &Theme) -> Rect {
+    frame.render_widget(
+        Paragraph::new(Line::from(bar_spans(
+            area.width as usize,
+            ratio(view),
+            theme,
+        ))),
+        area,
+    );
+    area
+}
+
+fn slim(frame: &mut Frame, area: Rect, view: &MiniView, theme: &Theme) -> Rect {
+    let rect = centered(area, area.width.min(MAX_WIDTH), area.height.min(3));
+    match rect.height {
+        0 => Rect::default(),
+        1 => {
+            header_row(frame, rect, view, theme, headline(view));
+            Rect::default()
+        }
+        2 => {
+            let r = rows(rect, 2);
+            header_row(frame, r[0], view, theme, headline(view));
+            bar_row(frame, r[1], view, theme)
+        }
+        _ => {
+            let r = rows(rect, 3);
+            header_row(frame, r[0], view, theme, view.title.clone());
+            info_row(frame, r[1], view, theme);
+            bar_row(frame, r[2], view, theme)
+        }
+    }
+}
+
+fn stage(frame: &mut Frame, area: Rect, view: &MiniView, theme: &Theme) -> Rect {
+    let rect = centered(area, area.width.min(MAX_WIDTH), area.height.min(8));
+    match rect.height {
+        0 => Rect::default(),
+        1 => {
+            title_row(frame, rect, view, theme);
+            Rect::default()
+        }
+        2 => {
+            let r = rows(rect, 2);
+            title_row(frame, r[0], view, theme);
+            progress_row(frame, r[1], view, theme)
+        }
+        n => {
+            let [viz, title, progress] = Layout::vertical([
+                Constraint::Length(n - 2),
+                Constraint::Length(1),
+                Constraint::Length(1),
+            ])
+            .areas(rect);
+            visualizer_row(frame, viz, view, theme);
+            if let Some(message) = &view.message {
+                message_row(frame, title, message, theme);
+            } else {
+                let tags = tag_text(view);
+                let [left, right] = Layout::horizontal([
+                    Constraint::Min(0),
+                    Constraint::Length((tags.chars().count() as u16 + 1).min(title.width)),
+                ])
+                .areas(title);
+                title_row(frame, left, view, theme);
+                frame.render_widget(
+                    Paragraph::new(Span::styled(tags, Style::default().fg(theme.accent)))
+                        .alignment(Alignment::Right),
+                    right,
+                );
+            }
+            progress_row(frame, progress, view, theme)
+        }
+    }
+}
+
+const DIGIT_GLYPHS: [[&str; 3]; 10] = [
+    ["┏━┓", "┃ ┃", "┗━┛"],
+    [" ╻ ", " ┃ ", " ╹ "],
+    ["╺━┓", "┏━┛", "┗━╸"],
+    ["╺━┓", " ━┫", "╺━┛"],
+    ["╻ ╻", "┗━┫", "  ╹"],
+    ["┏━╸", "┗━┓", "╺━┛"],
+    ["┏━╸", "┣━┓", "┗━┛"],
+    ["╺━┓", "  ┃", "  ╹"],
+    ["┏━┓", "┣━┫", "┗━┛"],
+    ["┏━┓", "┗━┫", "╺━┛"],
+];
+
+pub fn big_time(text: &str) -> [String; 3] {
+    let mut out = [String::new(), String::new(), String::new()];
+    for c in text.chars() {
+        let glyph: [&str; 3] = match c.to_digit(10) {
+            Some(d) => DIGIT_GLYPHS[d as usize],
+            None if c == ':' => ["▪", " ", "▪"],
+            None => ["   ", "   ", "   "],
+        };
+        for (line, part) in out.iter_mut().zip(glyph) {
+            line.push_str(part);
+            line.push(' ');
+        }
+    }
+    out
+}
+
+fn digits(frame: &mut Frame, area: Rect, view: &MiniView, theme: &Theme) -> Rect {
+    if area.width < 36 || area.height < 3 {
+        return slim(frame, area, view, theme);
+    }
+    let rect = centered(area, area.width.min(MAX_WIDTH), area.height.min(4));
+    let [top, bottom] =
+        Layout::vertical([Constraint::Length(3), Constraint::Length(rect.height - 3)]).areas(rect);
+    let clock = big_time(&format_time(view.position));
+    let clock_width = clock[0].chars().count() as u16;
+    let [clock_area, info] =
+        Layout::horizontal([Constraint::Length(clock_width + 1), Constraint::Min(0)]).areas(top);
+    let lines: Vec<Line> = clock
+        .iter()
+        .map(|line| {
+            Line::styled(
+                line.clone(),
+                Style::default()
+                    .fg(theme.accent)
+                    .add_modifier(Modifier::BOLD),
+            )
+        })
+        .collect();
+    frame.render_widget(Paragraph::new(lines), clock_area);
+    let r = rows(info, 3);
+    title_text_row(frame, r[0], view, theme, view.title.clone());
+    artist_row(frame, r[1], view, theme);
+    let (_, total) = clock_text(view);
+    let [bar, total_area] = Layout::horizontal([
+        Constraint::Min(0),
+        Constraint::Length((total.chars().count() as u16 + 1).min(r[2].width)),
+    ])
+    .areas(r[2]);
+    frame.render_widget(
+        Paragraph::new(Span::styled(
+            format!(" {total}"),
+            Style::default().fg(theme.dim),
+        ))
+        .alignment(Alignment::Right),
+        total_area,
+    );
+    let bar = bar_row(frame, bar, view, theme);
+    if bottom.height > 0 {
+        status_row(frame, bottom, view, theme);
+    }
+    bar
+}
+
 pub fn draw_faceplate(
     frame: &mut Frame,
     area: Rect,
@@ -344,6 +559,9 @@ pub fn draw_faceplate(
     match plate {
         Faceplate::Lcd => lcd(frame, area, view, theme),
         Faceplate::Classic => classic(frame, area, view, theme),
+        Faceplate::Slim => slim(frame, area, view, theme),
+        Faceplate::Stage => stage(frame, area, view, theme),
+        Faceplate::Digits => digits(frame, area, view, theme),
     }
 }
 
@@ -429,6 +647,36 @@ mod tests {
         assert_eq!(text.matches("Artist Name").count(), 1);
         assert!(text.contains("02:41"));
         assert!(bar.width > 0);
+    }
+
+    #[test]
+    fn big_time_draws_three_rows_of_equal_width() {
+        let rows = big_time("02:41");
+        assert_eq!(rows[0].chars().count(), rows[1].chars().count());
+        assert_eq!(rows[1].chars().count(), rows[2].chars().count());
+        assert!(rows[0].contains('┏'));
+        assert!(rows[0].contains('▪'));
+    }
+
+    #[test]
+    fn new_faceplates_show_the_essentials() {
+        let spectrum = Spectrum::new();
+        let viz = VisualizerConfig::default();
+        for (plate, width, height) in [
+            (Faceplate::Slim, 44, 3),
+            (Faceplate::Stage, 44, 6),
+            (Faceplate::Digits, 44, 4),
+        ] {
+            let (text, bar) = render(plate, width, height, &view(&spectrum, &viz));
+            assert!(text.contains("Track Title"), "{plate:?}\n{text}");
+            assert!(bar.width > 0, "{plate:?}");
+        }
+        let (digits, _) = render(Faceplate::Digits, 44, 4, &view(&spectrum, &viz));
+        assert!(digits.contains("04:12"));
+        assert!(digits.contains("VOL"));
+        let (slim, _) = render(Faceplate::Slim, 44, 3, &view(&spectrum, &viz));
+        assert!(slim.contains("02:41 / 04:12"));
+        assert!(slim.contains("vol 60%"));
     }
 
     #[test]

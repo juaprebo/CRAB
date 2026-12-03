@@ -24,7 +24,7 @@ A terminal audio player written in Rust. It plays local files, internet radio an
 - Playlists that mix tracks from any folder, including files that are not in your library
 - Internet radio with live track titles (ICY metadata) and automatic reconnection
 - Spotify through Spotify Connect (optional, see the notice below)
-- A mini player with two faceplates (an LCD car-stereo style and a classic one), automatic in very small windows
+- A mini player with five faceplates (an LCD car-stereo style, classic, slim, stage and digits), automatic in very small windows
 - Six live visualizers (bars, mirror, line, dots, waveform and spectrogram), switchable with a key
 - Themes: ten built-in ones plus your own, made in the built-in theme editor or defined in a TOML file
 - Volume follows the system output volume, so changes made outside CRAB show up
@@ -140,12 +140,19 @@ CRAB automatically switches to a compact layout below 80 columns or 24 rows. The
 
 ### Mini player
 
-For very small windows CRAB has a mini player that shows only what is playing, like the faceplate of a car stereo. The `lcd` faceplate draws a framed display with a scrolling `Artist - Title`, the position, a progress bar you can click, a small visualizer and a status row (volume, shuffle, repeat, equalizer preset and sleep timer). The `classic` faceplate has no frame, no visualizer and a separate artist line. Both drop rows gracefully as the window gets shorter, down to a single title line.
+For very small windows CRAB has a mini player that shows only what is playing, like the faceplate of a car stereo. The `lcd` faceplate draws a framed display with a scrolling `Artist - Title`, the position, a progress bar you can click, a small visualizer and a status row (volume, shuffle, repeat, equalizer preset and sleep timer). The other faceplates are:
 
-Press `M` to cycle the layout and `U` to switch the faceplate. Both are saved to `config.toml`, and the commands `:layout [auto|full|mini]` and `:faceplate [lcd|classic]` do the same:
+- `classic`: no frame, no visualizer, a separate artist line.
+- `slim`: three frameless lines, with the title, the times, the artist, volume and a thin progress bar.
+- `stage`: the visualizer takes most of the space, with the title and progress underneath.
+- `digits`: the elapsed time in large digits next to the title, artist and progress bar (needs at least 36 columns and 3 rows, otherwise it falls back to `slim`).
+
+All of them drop rows gracefully as the window gets shorter, down to a single title line.
+
+Press `M` to cycle the layout and `U` to switch the faceplate. Both are saved to `config.toml`, and the commands `:layout [auto|full|mini]` and `:faceplate [lcd|classic|slim|stage|digits]` do the same:
 
     layout = "auto"      # auto, full or mini
-    faceplate = "lcd"    # lcd or classic
+    faceplate = "lcd"    # lcd, classic, slim, stage or digits
 
 With `auto` the mini player appears when the window is narrower than 64 columns and shorter than 16 rows, or has fewer than 8 rows. `full` never shows it (the compact layout still applies) and `mini` always does. Playback keys keep working. In the mini player, moving the selection, pressing Enter, `/` or the tab keys opens the list over the faceplate; Enter on a track plays it and closes the list, and Esc closes it.
 

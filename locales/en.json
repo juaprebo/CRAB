@@ -372,11 +372,11 @@
   "No audio file to open": "No audio file to open",
   "Opened files": "Opened files",
   "layout: auto, full or mini player": "layout: auto, full or mini player",
-  "mini player faceplate: lcd or classic": "mini player faceplate: lcd or classic",
+  "mini player faceplate: next or by name": "mini player faceplate: next or by name",
   "Layout: {arg0}": "Layout: {arg0}",
   "Layout not saved: {error}": "Layout not saved: {error}",
   "Faceplate: {arg0}": "Faceplate: {arg0}",
   "Faceplate not saved: {error}": "Faceplate not saved: {error}",
   "Layouts: auto, full, mini": "Layouts: auto, full, mini",
-  "Faceplates: lcd, classic": "Faceplates: lcd, classic"
+  "Faceplates: lcd, classic, slim, stage, digits": "Faceplates: lcd, classic, slim, stage, digits"
 }

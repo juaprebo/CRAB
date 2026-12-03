@@ -790,9 +790,13 @@ impl App {
                 None => self.set_faceplate(self.config.faceplate.next()),
                 Some(text) => match config::Faceplate::from_name(text) {
                     Some(plate) => self.set_faceplate(plate),
-                    None => {
-                        self.set_status(tr(self.config.language, "Faceplates: lcd, classic"), true)
-                    }
+                    None => self.set_status(
+                        tr(
+                            self.config.language,
+                            "Faceplates: lcd, classic, slim, stage, digits",
+                        ),
+                        true,
+                    ),
                 },
             },
             "reload" => self.reload_config(),
